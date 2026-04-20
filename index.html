@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>出席率管理アプリ</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --green:  #10b981;
+      --orange: #f59e0b;
+      --red:    #ef4444;
+      --accent: #6366f1;
+    }
+
+    body {
+      font-family: 'Inter', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif;
+      background: #0f0f1a;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 16px;
+      overflow-x: hidden;
+    }
+
+    /* Ambient blobs */
+    body::before, body::after {
+      content: '';
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(120px);
+      opacity: 0.18;
+      pointer-events: none;
+      z-index: 0;
+    }
+    body::before {
+      width: 600px; height: 600px;
+      background: radial-gradient(circle, #6366f1, transparent 70%);
+      top: -150px; left: -150px;
+    }
+    body::after {
+      width: 500px; height: 500px;
+      background: radial-gradient(circle, #06b6d4, transparent 70%);
+      bottom: -100px; right: -100px;
+    }
+
+    .wrapper {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 460px;
+    }
+
+    /* Header */
+    .header {
+      text-align: center;
+      margin-bottom: 28px;
+    }
+    .header-eyebrow {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: #6366f1;
+      margin-bottom: 8px;
+    }
+    .header-title {
+      font-size: 26px;
+      font-weight: 800;
+      color: #f1f5f9;
+      letter-spacing: -0.02em;
+    }
+    .header-sub {
+      font-size: 12px;
+      color: #64748b;
+      margin-top: 6px;
+    }
+
+    /* Glass card */
+    .card {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.09);
+      border-radius: 24px;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      padding: 36px 32px;
+      box-shadow: 0 32px 64px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.08);
+    }
+
+    /* Input group */
+    .input-group { margin-bottom: 20px; }
+
+    .input-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #94a3b8;
+      margin-bottom: 8px;
+      letter-spacing: 0.01em;
+    }
+    .required-pill {
+      background: rgba(99,102,241,0.2);
+      color: #818cf8;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      letter-spacing: 0.05em;
+    }
+    .hint-text {
+      font-size: 11px;
+      color: #475569;
+      font-weight: 400;
+    }
+
+    .input-wrap { position: relative; }
+
+    input[type="number"] {
+      width: 100%;
+      padding: 14px 16px;
+      background: rgba(255,255,255,0.05);
+      border: 1.5px solid rgba(255,255,255,0.1);
+      border-radius: 12px;
+      font-size: 18px;
+      font-weight: 600;
+      color: #f1f5f9;
+      outline: none;
+      transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+      -moz-appearance: textfield;
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; }
+
+    input[type="number"]::placeholder { color: #334155; font-weight: 400; font-size: 15px; }
+
+    input[type="number"]:focus {
+      border-color: #6366f1;
+      background: rgba(99,102,241,0.06);
+      box-shadow: 0 0 0 3px rgba(99,102,241,0.15);
+    }
+    input[type="number"].has-value:not(.error) {
+      border-color: rgba(99,102,241,0.5);
+    }
+    input[type="number"].error {
+      border-color: rgba(239,68,68,0.7);
+      background: rgba(239,68,68,0.06);
+      box-shadow: 0 0 0 3px rgba(239,68,68,0.12);
+    }
+    input[type="number"]:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .chip-result {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 10px;
+      padding: 5px 12px;
+      background: rgba(99,102,241,0.12);
+      border: 1px solid rgba(99,102,241,0.25);
+      border-radius: 999px;
+      font-size: 12px;
+      color: #818cf8;
+      font-weight: 600;
+      opacity: 0;
+      transform: translateY(-4px);
+      transition: opacity 0.3s, transform 0.3s;
+      pointer-events: none;
+    }
+    .chip-result.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .chip-dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: #6366f1;
+    }
+
+    .error-msg {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 8px;
+      font-size: 12px;
+      color: #f87171;
+      font-weight: 500;
+      opacity: 0;
+      transform: translateY(-4px);
+      transition: opacity 0.2s, transform 0.2s;
+      pointer-events: none;
+    }
+    .error-msg.visible {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    /* Divider */
+    .divider {
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.08), transparent);
+      margin: 24px 0;
+    }
+
+    /* Result panel */
+    .result-panel {
+      overflow: hidden;
+      max-height: 0;
+      opacity: 0;
+      transition: max-height 0.5s cubic-bezier(0.4,0,0.2,1), opacity 0.4s ease;
+    }
+    .result-panel.visible {
+      max-height: 500px;
+      opacity: 1;
+    }
+
+    /* Gauge */
+    .gauge-wrap {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 24px;
+      position: relative;
+    }
+    .gauge-svg { transform: rotate(-90deg); }
+    .gauge-bg { fill: none; stroke: rgba(255,255,255,0.06); stroke-width: 10; }
+    .gauge-fg {
+      fill: none;
+      stroke-width: 10;
+      stroke-linecap: round;
+      stroke-dasharray: 534;
+      stroke-dashoffset: 534;
+      transition: stroke-dashoffset 0.9s cubic-bezier(0.4,0,0.2,1), stroke 0.4s ease;
+    }
+
+    .gauge-center {
+      position: absolute;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+      pointer-events: none;
+    }
+    .gauge-rate {
+      font-size: 40px;
+      font-weight: 900;
+      color: #f1f5f9;
+      line-height: 1;
+      letter-spacing: -0.03em;
+      transition: color 0.4s;
+    }
+    .gauge-unit {
+      font-size: 14px;
+      font-weight: 600;
+      color: #64748b;
+    }
+
+    /* Status badge */
+    .status-wrap { text-align: center; margin-bottom: 20px; }
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      border: 1.5px solid transparent;
+      transition: background 0.4s, color 0.4s, border-color 0.4s;
+    }
+    .badge-icon { font-size: 14px; }
+
+    .badge-green  { background: rgba(16,185,129,0.12); color: #34d399; border-color: rgba(16,185,129,0.25); }
+    .badge-orange { background: rgba(245,158,11,0.12); color: #fbbf24; border-color: rgba(245,158,11,0.25); }
+    .badge-red    { background: rgba(239,68,68,0.12);  color: #f87171; border-color: rgba(239,68,68,0.25); }
+
+    /* Stat rows */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    .stat-card {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .stat-label {
+      font-size: 11px;
+      color: #475569;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 4px;
+    }
+    .stat-value {
+      font-size: 22px;
+      font-weight: 800;
+      color: #e2e8f0;
+      letter-spacing: -0.02em;
+    }
+    .stat-unit {
+      font-size: 12px;
+      color: #64748b;
+      font-weight: 500;
+      margin-left: 2px;
+    }
+
+    /* Legend */
+    .legend {
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      color: #475569;
+    }
+    .legend-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+    }
+
+    /* Reset button */
+    .reset-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      padding: 13px;
+      border: 1.5px solid rgba(255,255,255,0.08);
+      border-radius: 12px;
+      background: transparent;
+      color: #64748b;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, color 0.2s, border-color 0.2s;
+      letter-spacing: 0.02em;
+    }
+    .reset-btn:hover {
+      background: rgba(255,255,255,0.05);
+      color: #94a3b8;
+      border-color: rgba(255,255,255,0.15);
+    }
+
+    .reset-icon {
+      width: 14px; height: 14px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+  </style>
+</head>
+<body>
+<div class="wrapper">
+  <div class="header">
+    <div class="header-eyebrow">Attendance Tracker</div>
+    <div class="header-title">出席率管理アプリ</div>
+    <div class="header-sub">日本語学校教師向け ／ 1人ずつ計算するシンプル設計</div>
+  </div>
+
+  <div class="card">
+
+    <!-- 授業日数 -->
+    <div class="input-group">
+      <div class="input-label">
+        <span class="required-pill">必須</span>
+        授業日数
+        <span class="hint-text">（整数・日）</span>
+      </div>
+      <div class="input-wrap">
+        <input type="number" id="schoolDays" min="1" max="31" placeholder="例：20" inputmode="numeric">
+      </div>
+      <div class="chip-result" id="totalSessions">
+        <span class="chip-dot"></span>
+        <span id="totalSessionsText"></span>
+      </div>
+    </div>
+
+    <!-- 欠席コマ数 -->
+    <div class="input-group">
+      <div class="input-label">
+        <span class="required-pill">必須</span>
+        欠席コマ数
+        <span class="hint-text">（整数・コマ）</span>
+      </div>
+      <div class="input-wrap">
+        <input type="number" id="absentSessions" min="0" placeholder="例：3" inputmode="numeric" disabled>
+      </div>
+      <div class="error-msg" id="absentError">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        欠席コマ数が月総コマ数を超えています
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- Result -->
+    <div class="result-panel" id="resultBlock">
+
+      <!-- Gauge -->
+      <div class="gauge-wrap">
+        <svg class="gauge-svg" width="180" height="180" viewBox="0 0 180 180">
+          <circle class="gauge-bg" cx="90" cy="90" r="85"/>
+          <circle class="gauge-fg" id="gaugeFg" cx="90" cy="90" r="85"/>
+        </svg>
+        <div class="gauge-center">
+          <div class="gauge-rate" id="rRate">—</div>
+          <div class="gauge-unit">%</div>
+        </div>
+      </div>
+
+      <!-- Badge -->
+      <div class="status-wrap">
+        <span class="status-badge" id="rBadge">
+          <span class="badge-icon" id="badgeIcon"></span>
+          <span id="badgeText"></span>
+        </span>
+      </div>
+
+      <!-- Stats -->
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">月総コマ数</div>
+          <div><span class="stat-value" id="rTotalSessions">—</span><span class="stat-unit">コマ</span></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">出席コマ数</div>
+          <div><span class="stat-value" id="rAttendedSessions">—</span><span class="stat-unit">コマ</span></div>
+        </div>
+      </div>
+
+      <!-- Legend -->
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#10b981"></div>90%以上 ＝ 問題なし</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#f59e0b"></div>80〜89% ＝ 注意</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#ef4444"></div>80%未満 ＝ 要注意</div>
+      </div>
+
+      <!-- Reset -->
+      <button class="reset-btn" id="resetBtn">
+        <svg class="reset-icon" viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-4.95"/></svg>
+        リセット
+      </button>
+
+    </div><!-- /result-panel -->
+
+  </div><!-- /card -->
+</div>
+
+<script>
+  const schoolDaysInput   = document.getElementById('schoolDays');
+  const absentInput       = document.getElementById('absentSessions');
+  const totalSessionsChip = document.getElementById('totalSessions');
+  const totalSessionsTxt  = document.getElementById('totalSessionsText');
+  const absentError       = document.getElementById('absentError');
+  const resultBlock       = document.getElementById('resultBlock');
+  const rTotalSessions    = document.getElementById('rTotalSessions');
+  const rAttendedSessions = document.getElementById('rAttendedSessions');
+  const rRate             = document.getElementById('rRate');
+  const rBadge            = document.getElementById('rBadge');
+  const badgeIcon         = document.getElementById('badgeIcon');
+  const badgeText         = document.getElementById('badgeText');
+  const gaugeFg           = document.getElementById('gaugeFg');
+  const resetBtn          = document.getElementById('resetBtn');
+
+  const CIRCUMFERENCE = 2 * Math.PI * 85; // ≈ 534
+
+  function getInt(input) {
+    const v = parseInt(input.value, 10);
+    return isNaN(v) ? null : v;
+  }
+
+  function setGauge(pct, color) {
+    const offset = CIRCUMFERENCE - (pct / 100) * CIRCUMFERENCE;
+    gaugeFg.style.strokeDashoffset = offset;
+    gaugeFg.style.stroke = color;
+  }
+
+  function updateTotal() {
+    const days = getInt(schoolDaysInput);
+    schoolDaysInput.classList.toggle('has-value', days !== null && days > 0);
+
+    if (days !== null && days > 0) {
+      const total = days * 4;
+      totalSessionsTxt.textContent = `月総コマ数：${total} コマ`;
+      totalSessionsChip.classList.add('visible');
+      absentInput.disabled = false;
+      absentInput.max = total;
+    } else {
+      totalSessionsChip.classList.remove('visible');
+      absentInput.disabled = true;
+      absentInput.value = '';
+      absentInput.classList.remove('has-value', 'error');
+      hideResult();
+    }
+    validateAbsent();
+  }
+
+  function validateAbsent() {
+    const days   = getInt(schoolDaysInput);
+    const absent = getInt(absentInput);
+
+    absentError.classList.remove('visible');
+    absentInput.classList.remove('error');
+    absentInput.classList.toggle('has-value', absent !== null);
+
+    if (days === null || days <= 0) return;
+    const total = days * 4;
+
+    if (absent === null) { hideResult(); return; }
+
+    if (absent > total) {
+      absentInput.classList.add('error');
+      absentError.classList.add('visible');
+      hideResult();
+      return;
+    }
+
+    showResult(total, absent);
+  }
+
+  function showResult(total, absent) {
+    const attended = total - absent;
+    const rate     = (attended / total) * 100;
+    const rateStr  = rate.toFixed(1);
+
+    rTotalSessions.textContent    = total;
+    rAttendedSessions.textContent = attended;
+    rRate.textContent             = rateStr;
+
+    let color, badgeClass, icon, label;
+    if (rate >= 90) {
+      color = '#10b981'; badgeClass = 'badge-green'; icon = '✓'; label = '問題なし';
+    } else if (rate >= 80) {
+      color = '#f59e0b'; badgeClass = 'badge-orange'; icon = '!'; label = '注意';
+    } else {
+      color = '#ef4444'; badgeClass = 'badge-red'; icon = '!!'; label = '要注意（ビザ基準未達リスク）';
+    }
+
+    rRate.style.color  = color;
+    rBadge.className   = `status-badge ${badgeClass}`;
+    badgeIcon.textContent = icon;
+    badgeText.textContent = label;
+
+    setGauge(rate, color);
+    resultBlock.classList.add('visible');
+  }
+
+  function hideResult() {
+    resultBlock.classList.remove('visible');
+    setGauge(0, '#6366f1');
+  }
+
+  function reset() {
+    schoolDaysInput.value = '';
+    absentInput.value     = '';
+    absentInput.disabled  = true;
+    schoolDaysInput.classList.remove('has-value', 'error');
+    absentInput.classList.remove('has-value', 'error');
+    totalSessionsChip.classList.remove('visible');
+    absentError.classList.remove('visible');
+    hideResult();
+    schoolDaysInput.focus();
+  }
+
+  schoolDaysInput.addEventListener('input', updateTotal);
+  absentInput.addEventListener('input', validateAbsent);
+  resetBtn.addEventListener('click', reset);
+</script>
+</body>
+</html>
